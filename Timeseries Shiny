@@ -1,0 +1,1809 @@
+# =============================================================================
+# TIME SERIES ANALYSIS TEACHING APP - R SHINY
+# =============================================================================
+# Complete Progressive Learning System: Basic to Advanced
+# Developer: Dr. M.I.M. Riyath, South Eastern University of Sri Lanka
+# =============================================================================
+
+library(shiny)
+library(ggplot2)
+library(plotly)
+library(forecast)
+library(DT)
+library(shinyWidgets)
+library(zoo)
+library(tseries)
+library(dplyr)
+library(lubridate)
+
+# =============================================================================
+# UI DEFINITION
+# =============================================================================
+
+ui <- fluidPage(
+  
+  tags$head(
+    tags$style(HTML("
+      :root {
+        --primary: #667eea;
+        --secondary: #764ba2;
+      }
+      
+      .plot-container {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin: 20px 0;
+      }
+      
+      .large-plot {
+        min-height: 450px;
+      }
+      
+      .metric-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+        margin: 10px 0;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        transition: transform 0.2s;
+      }
+      
+      .metric-card:hover {
+        transform: translateY(-5px);
+      }
+      
+      .metric-value {
+        font-size: 36px;
+        font-weight: bold;
+        margin: 10px 0;
+      }
+      
+      .metric-label {
+        font-size: 13px;
+        opacity: 0.95;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      
+      .metric-sub {
+        font-size: 11px;
+        opacity: 0.8;
+        margin-top: 5px;
+      }
+      
+      .teaching-box {
+        background: #f8f9fa;
+        border-left: 4px solid #667eea;
+        padding: 15px;
+        margin: 15px 0;
+        border-radius: 4px;
+      }
+      
+      .teaching-box h5 {
+        color: #667eea;
+        margin-top: 0;
+        font-weight: bold;
+      }
+      
+      .teaching-box p {
+        margin: 5px 0;
+        line-height: 1.6;
+      }
+      
+      .component-box {
+        background: white;
+        border: 2px solid #667eea;
+        padding: 15px;
+        border-radius: 8px;
+        margin: 10px 0;
+      }
+      
+      .level-badge {
+        display: inline-block;
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: bold;
+        margin-right: 10px;
+      }
+      
+      .level-1 { background: #28a745; color: white; }
+      .level-2 { background: #17a2b8; color: white; }
+      .level-3 { background: #ffc107; color: black; }
+      .level-4 { background: #fd7e14; color: white; }
+      .level-5 { background: #dc3545; color: white; }
+      .level-6 { background: #6f42c1; color: white; }
+      
+      .quiz-correct {
+        background: #d4edda;
+        border: 1px solid #c3e6cb;
+        color: #155724;
+        padding: 12px;
+        border-radius: 5px;
+        margin: 10px 0;
+      }
+      
+      .quiz-incorrect {
+        background: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+        padding: 12px;
+        border-radius: 5px;
+        margin: 10px 0;
+      }
+      
+      .upload-area {
+        border: 2px dashed #667eea;
+        border-radius: 10px;
+        padding: 30px;
+        text-align: center;
+        background: #f8f9fa;
+        margin: 15px 0;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      
+      .upload-area:hover {
+        background: #e9ecef;
+        border-color: #764ba2;
+      }
+      
+      .upload-icon {
+        font-size: 48px;
+        color: #667eea;
+        margin-bottom: 10px;
+      }
+      
+      .app-footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 12px 25px;
+        box-shadow: 0 -2px 10px rgba(0,0,0,0.15);
+        z-index: 1000;
+        font-size: 12px;
+      }
+      
+      .footer-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+      
+      .footer-dev {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      
+      .footer-contact a {
+        color: white;
+        text-decoration: underline;
+      }
+      
+      body {
+        padding-bottom: 80px;
+      }
+      
+      @media (max-width: 768px) {
+        .footer-content {
+          flex-direction: column;
+          gap: 8px;
+          text-align: center;
+        }
+        body {
+          padding-bottom: 120px;
+        }
+      }
+      
+      .forecast-line {
+        stroke-width: 3;
+        stroke-dasharray: 5,5;
+      }
+      
+      .model-comparison {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        margin: 10px 0;
+      }
+    "))
+  ),
+  
+  # App Header
+  div(
+    style = "background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+             padding: 30px; color: white; margin-bottom: 30px;
+             box-shadow: 0 4px 6px rgba(0,0,0,0.1);",
+    h1("📈 Time Series Analysis Learning System", 
+       style = "margin: 0; font-weight: bold;"),
+    h4("Master Forecasting: From Basic Patterns to Advanced Models", 
+       style = "margin: 10px 0 0 0; opacity: 0.95; font-weight: normal;")
+  ),
+  
+  sidebarLayout(
+    sidebarPanel(
+      width = 3,
+      
+      h4("🎛️ Data Controls"),
+      
+      radioButtons(
+        "data_source",
+        "Data Source:",
+        choices = c(
+          "🎲 Generate Data" = "generate",
+          "📁 Upload CSV" = "upload",
+          "📚 Example Dataset" = "example"
+        ),
+        selected = "example"
+      ),
+      
+      # Generate controls
+      conditionalPanel(
+        condition = "input.data_source == 'generate'",
+        sliderInput("n_periods", "Number of Periods:", 50, 500, 120, 10),
+        selectInput("frequency", "Frequency:",
+                    choices = c("Monthly (12)" = 12, "Quarterly (4)" = 4, 
+                                "Weekly (52)" = 52, "Daily (365)" = 365)),
+        sliderInput("trend_strength", "Trend Strength:", 0, 10, 5, 0.5),
+        sliderInput("seasonal_strength", "Seasonal Strength:", 0, 10, 5, 0.5),
+        sliderInput("noise_level", "Noise Level:", 0, 20, 5, 1),
+        numericInput("seed", "Random Seed:", 42, 1, 9999)
+      ),
+      
+      # Upload
+      conditionalPanel(
+        condition = "input.data_source == 'upload'",
+        div(class = "upload-area",
+            div(class = "upload-icon", icon("file-upload")),
+            fileInput("csv_file", NULL, accept = c(".csv", ".txt"),
+                      buttonLabel = "Browse...", placeholder = "No file selected"),
+            p("CSV format: Date, Value", style = "margin: 10px 0 0 0; font-size: 0.9em;")
+        )
+      ),
+      
+      # Examples
+      conditionalPanel(
+        condition = "input.data_source == 'example'",
+        selectInput("example_data", "Select Example:",
+                    choices = c(
+                      "Monthly Retail Sales" = "retail",
+                      "Quarterly GDP" = "gdp",
+                      "Daily Stock Prices" = "stock",
+                      "Monthly Temperature" = "temp",
+                      "Airline Passengers" = "airline",
+                      "Weekly Website Traffic" = "traffic"
+                    )
+        )
+      ),
+      
+      hr(),
+      
+      h5("📊 Forecast Settings"),
+      sliderInput("forecast_horizon", "Forecast Horizon:", 1, 24, 12, 1),
+      sliderInput("confidence_level", "Confidence Level:", 80, 99, 95, 1),
+      
+      hr(),
+      
+      downloadButton("download_data", "Download Data", class = "btn-primary btn-block"),
+      downloadButton("download_forecast", "Download Forecast", class = "btn-secondary btn-block")
+    ),
+    
+    mainPanel(
+      width = 9,
+      
+      tabsetPanel(
+        # ====================================================================
+        # LEVEL 1: TIME SERIES BASICS
+        # ====================================================================
+        tabPanel(
+          "Level 1: Basics",
+          icon = icon("chart-line"),
+          
+          br(),
+          h3(span(class = "level-badge level-1", "LEVEL 1"), "Understanding Time Series"),
+          
+          div(class = "teaching-box",
+              h5(icon("graduation-cap"), " Learning Objective"),
+              p("Learn what time series data is and identify its components."),
+              p("Understand patterns: Trend, Seasonality, Cycles, and Irregular variations.")
+          ),
+          
+          fluidRow(
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "Observations"),
+                       div(class = "metric-value", textOutput("n_obs")),
+                       div(class = "metric-sub", "data points")
+                   )
+            ),
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "Frequency"),
+                       div(class = "metric-value", textOutput("ts_freq")),
+                       div(class = "metric-sub", "periods per year")
+                   )
+            ),
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "Start"),
+                       div(class = "metric-value", textOutput("ts_start")),
+                       div(class = "metric-sub", "first period")
+                   )
+            ),
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "End"),
+                       div(class = "metric-value", textOutput("ts_end")),
+                       div(class = "metric-sub", "last period")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          div(class = "plot-container large-plot",
+              h4("📊 Time Series Plot"),
+              plotlyOutput("ts_plot", height = "500px"),
+              div(class = "teaching-box",
+                  h5("💡 What to Look For"),
+                  p("• Trend: Long-term increase or decrease"),
+                  p("• Seasonality: Regular repeating patterns"),
+                  p("• Cycles: Non-seasonal fluctuations"),
+                  p("• Irregular: Random variations")
+              )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   h4("📋 Data Summary"),
+                   tableOutput("ts_summary")
+            ),
+            column(6,
+                   h4("📈 Pattern Identification"),
+                   uiOutput("pattern_identify")
+            )
+          ),
+          
+          hr(),
+          
+          div(class = "teaching-box",
+              h4("🎯 Check Your Understanding"),
+              radioButtons("quiz1",
+                           "What component represents regular repeating patterns?",
+                           choices = c(
+                             "Trend" = "a",
+                             "Seasonality" = "b",
+                             "Irregular" = "c"
+                           )
+              ),
+              actionButton("check1", "Check Answer", class = "btn-primary"),
+              br(), br(),
+              uiOutput("feedback1")
+          )
+        ),
+        
+        # ====================================================================
+        # LEVEL 2: DECOMPOSITION
+        # ====================================================================
+        tabPanel(
+          "Level 2: Decomposition",
+          icon = icon("layer-group"),
+          
+          br(),
+          h3(span(class = "level-badge level-2", "LEVEL 2"), "Breaking Down Components"),
+          
+          div(class = "teaching-box",
+              h5(icon("graduation-cap"), " Learning Objective"),
+              p("Decompose time series into trend, seasonal, and irregular components."),
+              p("Understand additive vs multiplicative models.")
+          ),
+          
+          fluidRow(
+            column(12,
+                   radioButtons("decomp_type", "Decomposition Type:",
+                                choices = c("Additive (Y = T + S + I)" = "additive",
+                                            "Multiplicative (Y = T × S × I)" = "multiplicative"),
+                                selected = "additive", inline = TRUE
+                   )
+            )
+          ),
+          
+          br(),
+          
+          div(class = "plot-container large-plot",
+              h4("📊 Time Series Decomposition"),
+              plotOutput("decomp_plot", height = "600px"),
+              div(class = "teaching-box",
+                  h5("💡 Component Interpretation"),
+                  uiOutput("decomp_interpret")
+              )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   div(class = "component-box",
+                       div(class = "component-title", "🔹 Trend Component"),
+                       plotlyOutput("trend_plot", height = "250px"),
+                       p("Long-term direction of the series", style = "font-size: 0.9em; color: #666;")
+                   )
+            ),
+            column(6,
+                   div(class = "component-box",
+                       div(class = "component-title", "🔸 Seasonal Component"),
+                       plotlyOutput("seasonal_plot", height = "250px"),
+                       p("Regular repeating pattern", style = "font-size: 0.9em; color: #666;")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   h4("📊 Component Strength"),
+                   tableOutput("component_strength")
+            ),
+            column(6,
+                   h4("📈 Seasonal Pattern"),
+                   plotOutput("seasonal_subseries", height = "300px")
+            )
+          ),
+          
+          hr(),
+          
+          div(class = "teaching-box",
+              h4("🎯 Check Your Understanding"),
+              radioButtons("quiz2",
+                           "When should you use multiplicative decomposition?",
+                           choices = c(
+                             "When seasonal variation is constant" = "a",
+                             "When seasonal variation increases with level" = "b",
+                             "Always" = "c"
+                           )
+              ),
+              actionButton("check2", "Check Answer", class = "btn-primary"),
+              br(), br(),
+              uiOutput("feedback2")
+          )
+        ),
+        
+        # ====================================================================
+        # LEVEL 3: STATIONARITY
+        # ====================================================================
+        tabPanel(
+          "Level 3: Stationarity",
+          icon = icon("balance-scale"),
+          
+          br(),
+          h3(span(class = "level-badge level-3", "LEVEL 3"), "Testing Stationarity"),
+          
+          div(class = "teaching-box",
+              h5(icon("graduation-cap"), " Learning Objective"),
+              p("Understand stationarity and why it matters for forecasting."),
+              p("Learn to test and transform data to achieve stationarity.")
+          ),
+          
+          fluidRow(
+            column(4,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "ADF Test"),
+                       div(class = "metric-value", textOutput("adf_stat")),
+                       div(class = "metric-sub", uiOutput("adf_result"))
+                   )
+            ),
+            column(4,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "p-value"),
+                       div(class = "metric-value", textOutput("adf_pvalue")),
+                       div(class = "metric-sub", "significance level")
+                   )
+            ),
+            column(4,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "Conclusion"),
+                       div(class = "metric-value", uiOutput("stationarity_conclusion")),
+                       div(class = "metric-sub", "at α = 0.05")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(12,
+                   radioButtons("transformation", "Apply Transformation:",
+                                choices = c("None" = "none",
+                                            "First Difference" = "diff",
+                                            "Log Transform" = "log",
+                                            "Log + Difference" = "logdiff"),
+                                selected = "none", inline = TRUE
+                   )
+            )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   div(class = "plot-container",
+                       h4("📊 Original Series"),
+                       plotlyOutput("original_series", height = "350px")
+                   )
+            ),
+            column(6,
+                   div(class = "plot-container",
+                       h4("📊 Transformed Series"),
+                       plotlyOutput("transformed_series", height = "350px")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   div(class = "plot-container",
+                       h4("📊 ACF Plot"),
+                       plotOutput("acf_plot", height = "350px"),
+                       div(class = "teaching-box",
+                           p("💡 Slow decay suggests non-stationarity", style = "margin: 0;")
+                       )
+                   )
+            ),
+            column(6,
+                   div(class = "plot-container",
+                       h4("📊 PACF Plot"),
+                       plotOutput("pacf_plot", height = "350px"),
+                       div(class = "teaching-box",
+                           p("💡 Helps identify AR order for ARIMA", style = "margin: 0;")
+                       )
+                   )
+            )
+          ),
+          
+          br(),
+          
+          h4("📋 Stationarity Tests"),
+          tableOutput("stationarity_tests"),
+          
+          div(class = "teaching-box",
+              h5("✅ Interpretation Guide"),
+              p("• ADF Test: p-value < 0.05 → Stationary"),
+              p("• KPSS Test: p-value > 0.05 → Stationary"),
+              p("• If non-stationary, try differencing or log transformation")
+          ),
+          
+          hr(),
+          
+          div(class = "teaching-box",
+              h4("🎯 Check Your Understanding"),
+              radioButtons("quiz3",
+                           "What does stationarity mean?",
+                           choices = c(
+                             "Data doesn't move" = "a",
+                             "Mean and variance are constant over time" = "b",
+                             "No seasonality" = "c"
+                           )
+              ),
+              actionButton("check3", "Check Answer", class = "btn-primary"),
+              br(), br(),
+              uiOutput("feedback3")
+          )
+        ),
+        
+        # ====================================================================
+        # LEVEL 4: FORECASTING MODELS
+        # ====================================================================
+        tabPanel(
+          "Level 4: Forecasting",
+          icon = icon("crystal-ball"),
+          
+          br(),
+          h3(span(class = "level-badge level-4", "LEVEL 4"), "Forecasting Models"),
+          
+          div(class = "teaching-box",
+              h5(icon("graduation-cap"), " Learning Objective"),
+              p("Apply forecasting methods from simple to sophisticated."),
+              p("Compare model performance using accuracy metrics.")
+          ),
+          
+          fluidRow(
+            column(12,
+                   selectInput("forecast_model", "Select Forecasting Model:",
+                               choices = c(
+                                 "Naive (Last Value)" = "naive",
+                                 "Seasonal Naive" = "snaive",
+                                 "Mean Method" = "mean",
+                                 "Simple Exponential Smoothing" = "ses",
+                                 "Holt's Linear Trend" = "holt",
+                                 "Holt-Winters (Seasonal)" = "hw",
+                                 "ARIMA (Auto)" = "arima",
+                                 "ETS (Auto)" = "ets"
+                               ),
+                               selected = "arima"
+                   )
+            )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "RMSE"),
+                       div(class = "metric-value", textOutput("model_rmse")),
+                       div(class = "metric-sub", "Root Mean Sq Error")
+                   )
+            ),
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "MAE"),
+                       div(class = "metric-value", textOutput("model_mae")),
+                       div(class = "metric-sub", "Mean Absolute Error")
+                   )
+            ),
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "MAPE"),
+                       div(class = "metric-value", textOutput("model_mape")),
+                       div(class = "metric-sub", "Mean Abs % Error")
+                   )
+            ),
+            column(3,
+                   div(class = "metric-card",
+                       div(class = "metric-label", "AIC"),
+                       div(class = "metric-value", textOutput("model_aic")),
+                       div(class = "metric-sub", "Model Selection")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          div(class = "plot-container large-plot",
+              h4("📈 Forecast with Confidence Intervals"),
+              plotlyOutput("forecast_plot", height = "500px"),
+              div(class = "teaching-box",
+                  h5("💡 Understanding the Forecast"),
+                  uiOutput("forecast_interpret")
+              )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   h4("📊 Model Information"),
+                   verbatimTextOutput("model_summary")
+            ),
+            column(6,
+                   h4("📋 Forecast Values"),
+                   DTOutput("forecast_table")
+            )
+          ),
+          
+          br(),
+          
+          h4("🔍 Model Comparison"),
+          div(class = "model-comparison",
+              DTOutput("model_comparison")
+          ),
+          
+          hr(),
+          
+          div(class = "teaching-box",
+              h4("🎯 Check Your Understanding"),
+              radioButtons("quiz4",
+                           "Which model is best for data with trend AND seasonality?",
+                           choices = c(
+                             "Naive" = "a",
+                             "Simple Exponential Smoothing" = "b",
+                             "Holt-Winters" = "c"
+                           )
+              ),
+              actionButton("check4", "Check Answer", class = "btn-primary"),
+              br(), br(),
+              uiOutput("feedback4")
+          )
+        ),
+        
+        # ====================================================================
+        # LEVEL 5: ADVANCED METHODS
+        # ====================================================================
+        tabPanel(
+          "Level 5: Advanced",
+          icon = icon("rocket"),
+          
+          br(),
+          h3(span(class = "level-badge level-5", "LEVEL 5"), "Advanced Techniques"),
+          
+          div(class = "teaching-box",
+              h5(icon("graduation-cap"), " Learning Objective"),
+              p("Master sophisticated forecasting techniques."),
+              p("Understand ensemble methods and model selection.")
+          ),
+          
+          h4("🎯 Automatic Model Selection"),
+          
+          fluidRow(
+            column(6,
+                   div(class = "component-box",
+                       h5("📊 ETS Framework"),
+                       p("Error, Trend, Seasonal state space models"),
+                       verbatimTextOutput("ets_model_info")
+                   )
+            ),
+            column(6,
+                   div(class = "component-box",
+                       h5("📊 Auto ARIMA"),
+                       p("Automatic ARIMA model selection"),
+                       verbatimTextOutput("arima_model_info")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          h4("📈 Ensemble Forecast"),
+          div(class = "teaching-box",
+              p("Combining multiple models often produces better forecasts than any single model.")
+          ),
+          
+          div(class = "plot-container large-plot",
+              plotlyOutput("ensemble_plot", height = "500px")
+          ),
+          
+          br(),
+          
+          h4("📊 Model Performance Comparison"),
+          DTOutput("advanced_comparison"),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   h4("🎯 Best Model by AIC"),
+                   div(class = "teaching-box",
+                       uiOutput("best_model_aic")
+                   )
+            ),
+            column(6,
+                   h4("🎯 Best Model by RMSE"),
+                   div(class = "teaching-box",
+                       uiOutput("best_model_rmse")
+                   )
+            )
+          )
+        ),
+        
+        # ====================================================================
+        # LEVEL 6: MODEL VALIDATION
+        # ====================================================================
+        tabPanel(
+          "Level 6: Validation",
+          icon = icon("check-circle"),
+          
+          br(),
+          h3(span(class = "level-badge level-6", "LEVEL 6"), "Model Diagnostics"),
+          
+          div(class = "teaching-box",
+              h5(icon("graduation-cap"), " Learning Objective"),
+              p("Validate forecast models using residual diagnostics."),
+              p("Ensure assumptions are met for reliable forecasts.")
+          ),
+          
+          h4("📊 Residual Diagnostics"),
+          
+          fluidRow(
+            column(6,
+                   div(class = "plot-container",
+                       h4("Residuals vs Time"),
+                       plotOutput("residual_time", height = "350px"),
+                       div(class = "teaching-box",
+                           p("💡 Should show no pattern", style = "margin: 0;")
+                       )
+                   )
+            ),
+            column(6,
+                   div(class = "plot-container",
+                       h4("Residual Histogram"),
+                       plotOutput("residual_hist", height = "350px"),
+                       div(class = "teaching-box",
+                           p("💡 Should be approximately normal", style = "margin: 0;")
+                       )
+                   )
+            )
+          ),
+          
+          br(),
+          
+          fluidRow(
+            column(6,
+                   div(class = "plot-container",
+                       h4("ACF of Residuals"),
+                       plotOutput("residual_acf", height = "350px"),
+                       div(class = "teaching-box",
+                           p("💡 Should show no significant autocorrelation", style = "margin: 0;")
+                       )
+                   )
+            ),
+            column(6,
+                   div(class = "plot-container",
+                       h4("Q-Q Plot"),
+                       plotOutput("residual_qq", height = "350px"),
+                       div(class = "teaching-box",
+                           p("💡 Points should follow diagonal line", style = "margin: 0;")
+                       )
+                   )
+            )
+          ),
+          
+          br(),
+          
+          h4("📋 Diagnostic Tests"),
+          tableOutput("diagnostic_tests"),
+          
+          div(class = "teaching-box",
+              h5("✅ Assumption Checks"),
+              uiOutput("assumption_checks")
+          ),
+          
+          br(),
+          
+          h4("📊 Forecast Accuracy Measures"),
+          tableOutput("accuracy_measures")
+        ),
+        
+        # ====================================================================
+        # COMPLETE GUIDE
+        # ====================================================================
+        tabPanel(
+          "📚 Complete Guide",
+          icon = icon("book"),
+          
+          br(),
+          div(
+            style = "background: linear-gradient(135deg, #667eea, #764ba2); 
+                     padding: 30px; color: white; border-radius: 10px; margin-bottom: 30px;",
+            h2("📖 Time Series Analysis Reference", style = "margin: 0;"),
+            p("Complete guide from basics to advanced forecasting", style = "margin: 10px 0 0 0;")
+          ),
+          
+          h3("📐 Key Concepts"),
+          
+          fluidRow(
+            column(6,
+                   div(class = "teaching-box",
+                       h4("🔹 Time Series Components"),
+                       p(strong("Trend (T):"), " Long-term direction"),
+                       p(strong("Seasonal (S):"), " Regular repeating patterns"),
+                       p(strong("Cyclical (C):"), " Non-seasonal fluctuations"),
+                       p(strong("Irregular (I):"), " Random variations")
+                   ),
+                   br(),
+                   div(class = "teaching-box",
+                       h4("🔹 Decomposition Models"),
+                       p(strong("Additive:"), " Y = T + S + I"),
+                       p("Use when seasonal variation is constant"),
+                       br(),
+                       p(strong("Multiplicative:"), " Y = T × S × I"),
+                       p("Use when seasonal variation increases with level")
+                   )
+            ),
+            column(6,
+                   div(class = "teaching-box",
+                       h4("🔹 Stationarity"),
+                       p("A time series is stationary if:"),
+                       p("• Mean is constant over time"),
+                       p("• Variance is constant over time"),
+                       p("• Autocorrelation depends only on lag"),
+                       br(),
+                       p(strong("Why it matters:"), " Most forecasting models assume stationarity")
+                   ),
+                   br(),
+                   div(class = "teaching-box",
+                       h4("🔹 Transformations"),
+                       p(strong("Differencing:"), " Removes trend"),
+                       p(strong("Log:"), " Stabilizes variance"),
+                       p(strong("Seasonal Diff:"), " Removes seasonality")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          h3("📊 Forecasting Methods"),
+          
+          fluidRow(
+            column(4,
+                   div(class = "teaching-box",
+                       h4("Simple Methods"),
+                       p("• Naive: ŷ = y_t"),
+                       p("• Mean: ŷ = ȳ"),
+                       p("• Drift: Linear trend"),
+                       br(),
+                       p(strong("Use:"), " Benchmarks")
+                   )
+            ),
+            column(4,
+                   div(class = "teaching-box",
+                       h4("Exponential Smoothing"),
+                       p("• SES: Level only"),
+                       p("• Holt: Level + Trend"),
+                       p("• Holt-Winters: L+T+S"),
+                       br(),
+                       p(strong("Use:"), " Short-term forecasts")
+                   )
+            ),
+            column(4,
+                   div(class = "teaching-box",
+                       h4("ARIMA Models"),
+                       p("• AR: Past values"),
+                       p("• I: Differencing"),
+                       p("• MA: Past errors"),
+                       br(),
+                       p(strong("Use:"), " Complex patterns")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          h3("💼 Business Applications"),
+          
+          fluidRow(
+            column(6,
+                   div(class = "teaching-box",
+                       h4("📊 Retail & Sales"),
+                       p("• Demand forecasting"),
+                       p("• Inventory optimization"),
+                       p("• Sales planning"),
+                       p("• Promotional impact analysis")
+                   ),
+                   br(),
+                   div(class = "teaching-box",
+                       h4("💰 Finance"),
+                       p("• Stock price prediction"),
+                       p("• Risk assessment"),
+                       p("• Portfolio optimization"),
+                       p("• Economic indicators")
+                   )
+            ),
+            column(6,
+                   div(class = "teaching-box",
+                       h4("🏭 Operations"),
+                       p("• Production planning"),
+                       p("• Capacity forecasting"),
+                       p("• Supply chain management"),
+                       p("• Quality control")
+                   ),
+                   br(),
+                   div(class = "teaching-box",
+                       h4("📱 Digital Marketing"),
+                       p("• Website traffic forecasting"),
+                       p("• User engagement prediction"),
+                       p("• Campaign performance"),
+                       p("• Resource allocation")
+                   )
+            )
+          ),
+          
+          br(),
+          
+          h3("⚠️ Common Mistakes"),
+          
+          div(class = "teaching-box",
+              p("❌ Using non-stationary data without transformation"),
+              p("❌ Extrapolating too far into the future"),
+              p("❌ Ignoring domain knowledge"),
+              p("❌ Not checking residual diagnostics"),
+              p("❌ Overfitting with too many parameters"),
+              p("❌ Forgetting to validate out-of-sample"),
+              p("❌ Using wrong frequency (daily for monthly data)")
+          ),
+          
+          br(),
+          
+          h3("📈 Model Selection Guide"),
+          
+          tags$table(class = "table table-striped",
+                     tags$thead(
+                       tags$tr(
+                         tags$th("Data Pattern"),
+                         tags$th("Recommended Model"),
+                         tags$th("Notes")
+                       )
+                     ),
+                     tags$tbody(
+                       tags$tr(
+                         tags$td("No trend, no seasonality"),
+                         tags$td("Naive, Mean"),
+                         tags$td("Simple benchmarks")
+                       ),
+                       tags$tr(
+                         tags$td("Trend only"),
+                         tags$td("Holt's method"),
+                         tags$td("Linear or damped trend")
+                       ),
+                       tags$tr(
+                         tags$td("Seasonality only"),
+                         tags$td("Seasonal Naive"),
+                         tags$td("Repeating pattern")
+                       ),
+                       tags$tr(
+                         tags$td("Trend + Seasonality"),
+                         tags$td("Holt-Winters, SARIMA"),
+                         tags$td("Most common in business")
+                       ),
+                       tags$tr(
+                         tags$td("Complex patterns"),
+                         tags$td("Auto ARIMA, ETS"),
+                         tags$td("Let algorithm decide")
+                       ),
+                       tags$tr(
+                         tags$td("Multiple seasonality"),
+                         tags$td("TBATS, Prophet"),
+                         tags$td("Daily data with weekly+yearly")
+                       )
+                     )
+          ),
+          
+          br(),
+          
+          h3("📊 Accuracy Metrics"),
+          
+          fluidRow(
+            column(6,
+                   div(class = "teaching-box",
+                       h4("Scale-Dependent"),
+                       p(strong("MAE:"), " Mean Absolute Error"),
+                       p("Easy to interpret, same units as data"),
+                       br(),
+                       p(strong("RMSE:"), " Root Mean Squared Error"),
+                       p("Penalizes large errors more")
+                   )
+            ),
+            column(6,
+                   div(class = "teaching-box",
+                       h4("Percentage Errors"),
+                       p(strong("MAPE:"), " Mean Absolute % Error"),
+                       p("Scale-independent, easy to understand"),
+                       br(),
+                       p(strong("Note:"), " Can be undefined if actual = 0")
+                   )
+            )
+          )
+        )
+      )
+    )
+  ),
+  
+  # Footer
+  tags$footer(
+    class = "app-footer",
+    div(
+      class = "footer-content",
+      div(
+        class = "footer-dev",
+        div(icon("user-graduate"), strong(" Developed by: Dr. M.I.M. Riyath")),
+        div("Department of Accountancy and Finance | Faculty of Management and Commerce"),
+        div("South Eastern University of Sri Lanka")
+      ),
+      div(
+        class = "footer-contact",
+        icon("envelope"), " ",
+        tags$a(href = "mailto:riyath@seu.ac.lk", "riyath@seu.ac.lk", target = "_blank")
+      )
+    )
+  )
+)
+
+# =============================================================================
+# SERVER
+# =============================================================================
+
+server <- function(input, output, session) {
+  
+  # Example datasets
+  examples <- list(
+    retail = ts(c(200, 220, 235, 250, 245, 260, 280, 290, 310, 320, 315, 340,
+                  210, 230, 245, 260, 255, 270, 290, 300, 320, 330, 325, 350,
+                  220, 240, 255, 270, 265, 280, 300, 310, 330, 340, 335, 360,
+                  230, 250, 265, 280, 275, 290, 310, 320, 340, 350, 345, 370,
+                  240, 260, 275, 290, 285, 300, 320, 330, 350, 360, 355, 380),
+                frequency = 12, start = c(2020, 1)),
+    
+    gdp = ts(c(100, 102, 103, 105, 107, 109, 111, 113, 115, 117, 119, 121,
+               123, 125, 127, 129, 131, 133, 135, 137, 139, 141),
+             frequency = 4, start = c(2019, 1)),
+    
+    stock = ts(cumsum(rnorm(250, 0.1, 1.5)) + 100, frequency = 365, start = 2024),
+    
+    temp = ts(c(5, 6, 10, 15, 20, 25, 28, 27, 23, 17, 11, 7,
+                4, 5, 9, 14, 19, 24, 27, 26, 22, 16, 10, 6,
+                3, 4, 8, 13, 18, 23, 26, 25, 21, 15, 9, 5),
+              frequency = 12, start = c(2022, 1)),
+    
+    airline = AirPassengers,
+    
+    traffic = ts(rep(c(5000, 5200, 5100, 5300, 5400, 6200, 6500), 12),
+                 frequency = 52, start = c(2023, 1))
+  )
+  
+  # Get time series data
+  get_ts_data <- reactive({
+    if (input$data_source == "generate") {
+      set.seed(input$seed)
+      freq <- as.numeric(input$frequency)
+      n <- input$n_periods
+      
+      # Generate components
+      time_index <- 1:n
+      trend <- input$trend_strength * time_index / 10
+      seasonal <- input$seasonal_strength * sin(2 * pi * time_index / freq)
+      irregular <- rnorm(n, 0, input$noise_level)
+      
+      # Combine
+      data <- 100 + trend + seasonal + irregular
+      ts(data, frequency = freq, start = c(2020, 1))
+      
+    } else if (input$data_source == "upload") {
+      req(input$csv_file)
+      df <- read.csv(input$csv_file$datapath)
+      ts(df[, 2], frequency = 12, start = c(2020, 1))
+      
+    } else {
+      examples[[input$example_data]]
+    }
+  })
+  
+  # ==========================================================================
+  # LEVEL 1 OUTPUTS
+  # ==========================================================================
+  
+  output$n_obs <- renderText(as.character(length(get_ts_data())))
+  
+  output$ts_freq <- renderText({
+    freq <- frequency(get_ts_data())
+    as.character(freq)
+  })
+  
+  output$ts_start <- renderText({
+    s <- start(get_ts_data())
+    paste(s[1], "Q", s[2], sep = "")
+  })
+  
+  output$ts_end <- renderText({
+    e <- end(get_ts_data())
+    paste(e[1], "Q", e[2], sep = "")
+  })
+  
+  output$ts_plot <- renderPlotly({
+    data <- get_ts_data()
+    time_index <- time(data)
+    
+    df <- data.frame(Time = as.numeric(time_index), Value = as.numeric(data))
+    
+    plot_ly(df, x = ~Time, y = ~Value, type = 'scatter', mode = 'lines',
+            line = list(color = '#667eea', width = 2)) %>%
+      layout(xaxis = list(title = "Time"),
+             yaxis = list(title = "Value"),
+             hovermode = 'x unified')
+  })
+  
+  output$ts_summary <- renderTable({
+    data <- get_ts_data()
+    data.frame(
+      Statistic = c("Mean", "Median", "SD", "Min", "Max"),
+      Value = c(mean(data), median(data), sd(data), min(data), max(data))
+    )
+  })
+  
+  output$pattern_identify <- renderUI({
+    data <- get_ts_data()
+    
+    # Simple pattern detection
+    has_trend <- cor(as.numeric(data), 1:length(data)) > 0.3
+    decomp <- tryCatch(decompose(data), error = function(e) NULL)
+    has_seasonal <- !is.null(decomp)
+    
+    div(
+      div(class = "teaching-box",
+          p(icon(ifelse(has_trend, "check", "times")),
+            strong(" Trend:"),
+            ifelse(has_trend, " Detected", " Not significant")),
+          p(icon(ifelse(has_seasonal, "check", "times")),
+            strong(" Seasonality:"),
+            ifelse(has_seasonal, " Detected", " Not significant"))
+      )
+    )
+  })
+  
+  # Quiz 1
+  observeEvent(input$check1, {
+    output$feedback1 <- renderUI({
+      if (input$quiz1 == "b") {
+        div(class = "quiz-correct",
+            icon("check-circle"), " Correct! Seasonality represents regular repeating patterns.")
+      } else {
+        div(class = "quiz-incorrect",
+            icon("times-circle"), " Incorrect. Think about patterns that repeat at fixed intervals.")
+      }
+    })
+  })
+  
+  # ==========================================================================
+  # LEVEL 2 OUTPUTS
+  # ==========================================================================
+  
+  decomp_data <- reactive({
+    data <- get_ts_data()
+    tryCatch({
+      if (input$decomp_type == "additive") {
+        decompose(data, type = "additive")
+      } else {
+        decompose(data, type = "multiplicative")
+      }
+    }, error = function(e) NULL)
+  })
+  
+  output$decomp_plot <- renderPlot({
+    decomp <- decomp_data()
+    if (!is.null(decomp)) {
+      plot(decomp)
+    }
+  })
+  
+  output$decomp_interpret <- renderUI({
+    if (input$decomp_type == "additive") {
+      p("Additive model: Y = Trend + Seasonal + Irregular. Use when seasonal variation is constant.")
+    } else {
+      p("Multiplicative model: Y = Trend × Seasonal × Irregular. Use when seasonal variation increases with level.")
+    }
+  })
+  
+  output$trend_plot <- renderPlotly({
+    decomp <- decomp_data()
+    if (!is.null(decomp)) {
+      df <- data.frame(Time = time(decomp$trend), Trend = as.numeric(decomp$trend))
+      plot_ly(df, x = ~Time, y = ~Trend, type = 'scatter', mode = 'lines',
+              line = list(color = '#fd7e14', width = 2)) %>%
+        layout(showlegend = FALSE)
+    }
+  })
+  
+  output$seasonal_plot <- renderPlotly({
+    decomp <- decomp_data()
+    if (!is.null(decomp)) {
+      df <- data.frame(Time = time(decomp$seasonal), Seasonal = as.numeric(decomp$seasonal))
+      plot_ly(df, x = ~Time, y = ~Seasonal, type = 'scatter', mode = 'lines',
+              line = list(color = '#17a2b8', width = 2)) %>%
+        layout(showlegend = FALSE)
+    }
+  })
+  
+  output$component_strength <- renderTable({
+    decomp <- decomp_data()
+    if (!is.null(decomp)) {
+      trend_strength <- 1 - var(decomp$random, na.rm = TRUE) / var(decomp$trend + decomp$random, na.rm = TRUE)
+      seasonal_strength <- 1 - var(decomp$random, na.rm = TRUE) / var(decomp$seasonal + decomp$random, na.rm = TRUE)
+      
+      data.frame(
+        Component = c("Trend", "Seasonal"),
+        Strength = c(max(0, trend_strength), max(0, seasonal_strength))
+      )
+    }
+  })
+  
+  output$seasonal_subseries <- renderPlot({
+    data <- get_ts_data()
+    if (frequency(data) > 1) {
+      monthplot(data, col = "#667eea", lwd = 2)
+    }
+  })
+  
+  # Quiz 2
+  observeEvent(input$check2, {
+    output$feedback2 <- renderUI({
+      if (input$quiz2 == "b") {
+        div(class = "quiz-correct",
+            icon("check-circle"), " Correct! Use multiplicative when variance grows with level.")
+      } else {
+        div(class = "quiz-incorrect",
+            icon("times-circle"), " Incorrect. Think about when seasonal swings get bigger.")
+      }
+    })
+  })
+  
+  # ==========================================================================
+  # LEVEL 3 OUTPUTS
+  # ==========================================================================
+  
+  transformed_ts <- reactive({
+    data <- get_ts_data()
+    
+    switch(input$transformation,
+           "none" = data,
+           "diff" = diff(data),
+           "log" = log(data),
+           "logdiff" = diff(log(data))
+    )
+  })
+  
+  output$adf_stat <- renderText({
+    data <- transformed_ts()
+    test <- adf.test(data, alternative = "stationary")
+    sprintf("%.3f", test$statistic)
+  })
+  
+  output$adf_pvalue <- renderText({
+    data <- transformed_ts()
+    test <- adf.test(data, alternative = "stationary")
+    if (test$p.value < 0.01) "< 0.01" else sprintf("%.3f", test$p.value)
+  })
+  
+  output$adf_result <- renderUI({
+    data <- transformed_ts()
+    test <- adf.test(data, alternative = "stationary")
+    if (test$p.value < 0.05) {
+      span("Stationary", style = "color: green; font-weight: bold;")
+    } else {
+      span("Non-stationary", style = "color: red; font-weight: bold;")
+    }
+  })
+  
+  output$stationarity_conclusion <- renderUI({
+    data <- transformed_ts()
+    test <- adf.test(data, alternative = "stationary")
+    if (test$p.value < 0.05) {
+      icon("check", style = "color: green; font-size: 24px;")
+    } else {
+      icon("times", style = "color: red; font-size: 24px;")
+    }
+  })
+  
+  output$original_series <- renderPlotly({
+    data <- get_ts_data()
+    df <- data.frame(Time = time(data), Value = as.numeric(data))
+    
+    plot_ly(df, x = ~Time, y = ~Value, type = 'scatter', mode = 'lines',
+            line = list(color = '#667eea', width = 2)) %>%
+      layout(yaxis = list(title = "Original"))
+  })
+  
+  output$transformed_series <- renderPlotly({
+    data <- transformed_ts()
+    df <- data.frame(Time = time(data), Value = as.numeric(data))
+    
+    plot_ly(df, x = ~Time, y = ~Value, type = 'scatter', mode = 'lines',
+            line = list(color = '#dc3545', width = 2)) %>%
+      layout(yaxis = list(title = "Transformed"))
+  })
+  
+  output$acf_plot <- renderPlot({
+    acf(get_ts_data(), main = "ACF - Original Series", col = "#667eea", lwd = 2)
+  })
+  
+  output$pacf_plot <- renderPlot({
+    pacf(get_ts_data(), main = "PACF - Original Series", col = "#764ba2", lwd = 2)
+  })
+  
+  output$stationarity_tests <- renderTable({
+    data <- transformed_ts()
+    
+    adf <- adf.test(data, alternative = "stationary")
+    kpss <- kpss.test(data)
+    
+    data.frame(
+      Test = c("ADF Test", "KPSS Test"),
+      Statistic = c(adf$statistic, kpss$statistic),
+      `p-value` = c(adf$p.value, kpss$p.value),
+      Result = c(
+        ifelse(adf$p.value < 0.05, "Stationary", "Non-stationary"),
+        ifelse(kpss$p.value > 0.05, "Stationary", "Non-stationary")
+      ),
+      check.names = FALSE
+    )
+  })
+  
+  # Quiz 3
+  observeEvent(input$check3, {
+    output$feedback3 <- renderUI({
+      if (input$quiz3 == "b") {
+        div(class = "quiz-correct",
+            icon("check-circle"), " Correct! Stationarity means constant mean and variance.")
+      } else {
+        div(class = "quiz-incorrect",
+            icon("times-circle"), " Incorrect. Stationarity is about statistical properties over time.")
+      }
+    })
+  })
+  
+  # ==========================================================================
+  # LEVEL 4 OUTPUTS
+  # ==========================================================================
+  
+  forecast_model <- reactive({
+    data <- get_ts_data()
+    h <- input$forecast_horizon
+    
+    model_fit <- switch(input$forecast_model,
+                        "naive" = naive(data, h = h, level = input$confidence_level),
+                        "snaive" = snaive(data, h = h, level = input$confidence_level),
+                        "mean" = meanf(data, h = h, level = input$confidence_level),
+                        "ses" = ses(data, h = h, level = input$confidence_level),
+                        "holt" = holt(data, h = h, level = input$confidence_level),
+                        "hw" = hw(data, h = h, level = input$confidence_level),
+                        "arima" = forecast(auto.arima(data), h = h, level = input$confidence_level),
+                        "ets" = forecast(ets(data), h = h, level = input$confidence_level)
+    )
+    
+    model_fit
+  })
+  
+  output$model_rmse <- renderText({
+    model <- forecast_model()
+    acc <- accuracy(model)
+    sprintf("%.2f", acc[1, "RMSE"])
+  })
+  
+  output$model_mae <- renderText({
+    model <- forecast_model()
+    acc <- accuracy(model)
+    sprintf("%.2f", acc[1, "MAE"])
+  })
+  
+  output$model_mape <- renderText({
+    model <- forecast_model()
+    acc <- accuracy(model)
+    sprintf("%.2f%%", acc[1, "MAPE"])
+  })
+  
+  output$model_aic <- renderText({
+    model <- forecast_model()
+    if (!is.null(model$model$aic)) {
+      sprintf("%.2f", model$model$aic)
+    } else {
+      "N/A"
+    }
+  })
+  
+  output$forecast_plot <- renderPlotly({
+    data <- get_ts_data()
+    fcast <- forecast_model()
+    
+    # Historical data
+    hist_df <- data.frame(
+      Time = as.numeric(time(data)),
+      Value = as.numeric(data),
+      Type = "Historical"
+    )
+    
+    # Forecast
+    fcast_df <- data.frame(
+      Time = as.numeric(time(fcast$mean)),
+      Value = as.numeric(fcast$mean),
+      Lower = as.numeric(fcast$lower[, 1]),
+      Upper = as.numeric(fcast$upper[, 1]),
+      Type = "Forecast"
+    )
+    
+    plot_ly() %>%
+      add_trace(data = hist_df, x = ~Time, y = ~Value, type = 'scatter', mode = 'lines',
+                line = list(color = '#667eea', width = 2), name = 'Historical') %>%
+      add_trace(data = fcast_df, x = ~Time, y = ~Value, type = 'scatter', mode = 'lines',
+                line = list(color = '#dc3545', width = 2, dash = 'dash'), name = 'Forecast') %>%
+      add_ribbons(data = fcast_df, x = ~Time, ymin = ~Lower, ymax = ~Upper,
+                  fillcolor = 'rgba(220, 53, 69, 0.2)', line = list(color = 'transparent'),
+                  name = paste0(input$confidence_level, '% CI')) %>%
+      layout(xaxis = list(title = "Time"), yaxis = list(title = "Value"))
+  })
+  
+  output$forecast_interpret <- renderUI({
+    h <- input$forecast_horizon
+    div(
+      p(sprintf("📈 Forecast for next %d periods", h)),
+      p(sprintf("📊 %d%% confidence interval shown in shaded area", input$confidence_level)),
+      p("🎯 Wider intervals = more uncertainty")
+    )
+  })
+  
+  output$model_summary <- renderPrint({
+    model <- forecast_model()
+    if (!is.null(model$model)) {
+      summary(model$model)
+    } else {
+      print(model)
+    }
+  })
+  
+  output$forecast_table <- renderDT({
+    fcast <- forecast_model()
+    df <- data.frame(
+      Period = 1:length(fcast$mean),
+      Forecast = as.numeric(fcast$mean),
+      Lower = as.numeric(fcast$lower[, 1]),
+      Upper = as.numeric(fcast$upper[, 1])
+    )
+    datatable(df, options = list(pageLength = 12)) %>%
+      formatRound(2:4, 2)
+  })
+  
+  output$model_comparison <- renderDT({
+    data <- get_ts_data()
+    h <- 12
+    
+    models <- list(
+      Naive = naive(data, h = h),
+      `Seas Naive` = snaive(data, h = h),
+      SES = ses(data, h = h),
+      Holt = holt(data, h = h),
+      `Holt-Winters` = hw(data, h = h),
+      ARIMA = forecast(auto.arima(data), h = h),
+      ETS = forecast(ets(data), h = h)
+    )
+    
+    comparison <- data.frame(
+      Model = names(models),
+      RMSE = sapply(models, function(m) accuracy(m)[1, "RMSE"]),
+      MAE = sapply(models, function(m) accuracy(m)[1, "MAE"]),
+      MAPE = sapply(models, function(m) accuracy(m)[1, "MAPE"])
+    )
+    
+    comparison <- comparison[order(comparison$RMSE), ]
+    
+    datatable(comparison, options = list(pageLength = 10)) %>%
+      formatRound(2:4, 2)
+  })
+  
+  # Quiz 4
+  observeEvent(input$check4, {
+    output$feedback4 <- renderUI({
+      if (input$quiz4 == "c") {
+        div(class = "quiz-correct",
+            icon("check-circle"), " Correct! Holt-Winters handles both trend and seasonality.")
+      } else {
+        div(class = "quiz-incorrect",
+            icon("times-circle"), " Incorrect. Think about which method can capture both components.")
+      }
+    })
+  })
+  
+  # ==========================================================================
+  # LEVEL 5 OUTPUTS
+  # ==========================================================================
+  
+  output$ets_model_info <- renderPrint({
+    data <- get_ts_data()
+    model <- ets(data)
+    summary(model)
+  })
+  
+  output$arima_model_info <- renderPrint({
+    data <- get_ts_data()
+    model <- auto.arima(data)
+    summary(model)
+  })
+  
+  output$ensemble_plot <- renderPlotly({
+    data <- get_ts_data()
+    h <- input$forecast_horizon
+    
+    # Multiple forecasts
+    f1 <- forecast(auto.arima(data), h = h)
+    f2 <- forecast(ets(data), h = h)
+    f3 <- hw(data, h = h)
+    
+    # Ensemble (simple average)
+    ensemble_mean <- (f1$mean + f2$mean + f3$mean) / 3
+    
+    # Plot
+    hist_df <- data.frame(Time = as.numeric(time(data)), Value = as.numeric(data))
+    
+    fcast_time <- as.numeric(time(f1$mean))
+    
+    plot_ly() %>%
+      add_trace(data = hist_df, x = ~Time, y = ~Value, type = 'scatter', mode = 'lines',
+                line = list(color = '#667eea', width = 2), name = 'Historical') %>%
+      add_trace(x = fcast_time, y = as.numeric(f1$mean), type = 'scatter', mode = 'lines',
+                line = list(dash = 'dot'), name = 'ARIMA') %>%
+      add_trace(x = fcast_time, y = as.numeric(f2$mean), type = 'scatter', mode = 'lines',
+                line = list(dash = 'dot'), name = 'ETS') %>%
+      add_trace(x = fcast_time, y = as.numeric(f3$mean), type = 'scatter', mode = 'lines',
+                line = list(dash = 'dot'), name = 'Holt-Winters') %>%
+      add_trace(x = fcast_time, y = as.numeric(ensemble_mean), type = 'scatter', mode = 'lines',
+                line = list(color = '#dc3545', width = 3), name = 'Ensemble') %>%
+      layout(xaxis = list(title = "Time"), yaxis = list(title = "Value"))
+  })
+  
+  output$advanced_comparison <- renderDT({
+    data <- get_ts_data()
+    h <- 12
+    
+    models <- list(
+      ARIMA = forecast(auto.arima(data), h = h),
+      ETS = forecast(ets(data), h = h),
+      `Holt-Winters` = hw(data, h = h)
+    )
+    
+    comparison <- data.frame(
+      Model = names(models),
+      AIC = sapply(models, function(m) {
+        if (!is.null(m$model$aic)) m$model$aic else NA
+      }),
+      RMSE = sapply(models, function(m) accuracy(m)[1, "RMSE"]),
+      MAE = sapply(models, function(m) accuracy(m)[1, "MAE"]),
+      MAPE = sapply(models, function(m) accuracy(m)[1, "MAPE"])
+    )
+    
+    datatable(comparison, options = list(pageLength = 10)) %>%
+      formatRound(2:5, 2)
+  })
+  
+  output$best_model_aic <- renderUI({
+    data <- get_ts_data()
+    
+    models <- list(
+      ARIMA = auto.arima(data),
+      ETS = ets(data)
+    )
+    
+    aics <- sapply(models, function(m) m$aic)
+    best <- names(which.min(aics))
+    
+    div(
+      p(strong("Best Model: "), best),
+      p(sprintf("AIC: %.2f", min(aics, na.rm = TRUE)))
+    )
+  })
+  
+  output$best_model_rmse <- renderUI({
+    data <- get_ts_data()
+    h <- 12
+    
+    models <- list(
+      ARIMA = forecast(auto.arima(data), h = h),
+      ETS = forecast(ets(data), h = h),
+      `Holt-Winters` = hw(data, h = h)
+    )
+    
+    rmses <- sapply(models, function(m) accuracy(m)[1, "RMSE"])
+    best <- names(which.min(rmses))
+    
+    div(
+      p(strong("Best Model: "), best),
+      p(sprintf("RMSE: %.2f", min(rmses)))
+    )
+  })
+  
+  # ==========================================================================
+  # LEVEL 6 OUTPUTS
+  # ==========================================================================
+  
+  output$residual_time <- renderPlot({
+    model <- forecast_model()
+    residuals <- residuals(model)
+    plot(residuals, main = "Residuals over Time", col = "#667eea", ylab = "Residuals")
+    abline(h = 0, col = "red", lty = 2, lwd = 2)
+  })
+  
+  output$residual_hist <- renderPlot({
+    model <- forecast_model()
+    residuals <- residuals(model)
+    hist(residuals, breaks = 20, col = "#667eea", main = "Histogram of Residuals",
+         xlab = "Residuals", border = "white")
+  })
+  
+  output$residual_acf <- renderPlot({
+    model <- forecast_model()
+    residuals <- residuals(model)
+    acf(residuals, main = "ACF of Residuals", col = "#667eea", lwd = 2)
+  })
+  
+  output$residual_qq <- renderPlot({
+    model <- forecast_model()
+    residuals <- residuals(model)
+    qqnorm(residuals, col = "#667eea", pch = 19)
+    qqline(residuals, col = "red", lwd = 2)
+  })
+  
+  output$diagnostic_tests <- renderTable({
+    model <- forecast_model()
+    residuals <- residuals(model)
+    
+    # Ljung-Box test
+    lb_test <- Box.test(residuals, type = "Ljung-Box")
+    
+    # Shapiro test for normality
+    shapiro_test <- shapiro.test(residuals)
+    
+    data.frame(
+      Test = c("Ljung-Box (Independence)", "Shapiro-Wilk (Normality)"),
+      Statistic = c(lb_test$statistic, shapiro_test$statistic),
+      `p-value` = c(lb_test$p.value, shapiro_test$p.value),
+      Result = c(
+        ifelse(lb_test$p.value > 0.05, "✅ Independent", "❌ Autocorrelated"),
+        ifelse(shapiro_test$p.value > 0.05, "✅ Normal", "❌ Not Normal")
+      ),
+      check.names = FALSE
+    )
+  })
+  
+  output$assumption_checks <- renderUI({
+    model <- forecast_model()
+    residuals <- residuals(model)
+    
+    lb_test <- Box.test(residuals, type = "Ljung-Box")
+    shapiro_test <- shapiro.test(residuals)
+    
+    div(
+      p(icon(ifelse(lb_test$p.value > 0.05, "check", "times")),
+        strong(" Independence: "),
+        ifelse(lb_test$p.value > 0.05, "✅ Satisfied", "❌ Violated")),
+      p(icon(ifelse(shapiro_test$p.value > 0.05, "check", "times")),
+        strong(" Normality: "),
+        ifelse(shapiro_test$p.value > 0.05, "✅ Satisfied", "❌ Violated")),
+      p(icon("check"), strong(" Zero Mean: "), 
+        ifelse(abs(mean(residuals)) < 0.1, "✅ Satisfied", "⚠️ Check"))
+    )
+  })
+  
+  output$accuracy_measures <- renderTable({
+    model <- forecast_model()
+    acc <- accuracy(model)
+    
+    data.frame(
+      Measure = rownames(acc),
+      ME = acc[, "ME"],
+      RMSE = acc[, "RMSE"],
+      MAE = acc[, "MAE"],
+      MAPE = acc[, "MAPE"]
+    )
+  })
+  
+  # ==========================================================================
+  # DOWNLOAD HANDLERS
+  # ==========================================================================
+  
+  output$download_data <- downloadHandler(
+    filename = function() paste0("timeseries_data_", Sys.Date(), ".csv"),
+    content = function(file) {
+      data <- get_ts_data()
+      df <- data.frame(
+        Time = as.numeric(time(data)),
+        Value = as.numeric(data)
+      )
+      write.csv(df, file, row.names = FALSE)
+    }
+  )
+  
+  output$download_forecast <- downloadHandler(
+    filename = function() paste0("forecast_", Sys.Date(), ".csv"),
+    content = function(file) {
+      fcast <- forecast_model()
+      df <- data.frame(
+        Period = 1:length(fcast$mean),
+        Forecast = as.numeric(fcast$mean),
+        Lower = as.numeric(fcast$lower[, 1]),
+        Upper = as.numeric(fcast$upper[, 1])
+      )
+      write.csv(df, file, row.names = FALSE)
+    }
+  )
+}
+
+shinyApp(ui = ui, server = server)
